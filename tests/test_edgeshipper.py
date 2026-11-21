@@ -407,6 +407,23 @@ class TestSpoolQueue(unittest.TestCase):
 class TestSyslogTransport(unittest.TestCase):
     """Test suite for TCP and UDP network transport with mock socket listeners."""
 
+    def setUp(self) -> None:
+        # Verify loopback network connections are permitted in this execution environment
+        try:
+            test_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            test_sock.bind(("127.0.0.1", 0))
+            test_port = test_sock.getsockname()[1]
+            test_sock.listen(1)
+            client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            client.settimeout(0.5)
+            client.connect(("127.0.0.1", test_port))
+            conn, _ = test_sock.accept()
+            conn.close()
+            client.close()
+            test_sock.close()
+        except (PermissionError, OSError) as e:
+            self.skipTest(f"Loopback sockets restricted by execution environment: {e}")
+
     # Loopback TCP server on an ephemeral port (bind to port 0 lets the OS pick
     # a free one, avoiding collisions). The server collects every received chunk
     # because TCP may split the payload arbitrarily.
@@ -707,6 +724,20 @@ class TestEdgeShipperEndToEnd(unittest.TestCase):
     # Separate spool/log directory per test so replay assertions count only this test's records.
     def setUp(self) -> None:
         self.test_dir = tempfile.mkdtemp(prefix="test_e2e_")
+        try:
+            test_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            test_sock.bind(("127.0.0.1", 0))
+            test_port = test_sock.getsockname()[1]
+            test_sock.listen(1)
+            client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            client.settimeout(0.5)
+            client.connect(("127.0.0.1", test_port))
+            conn, _ = test_sock.accept()
+            conn.close()
+            client.close()
+            test_sock.close()
+        except (PermissionError, OSError) as e:
+            self.skipTest(f"Loopback sockets restricted by execution environment: {e}")
 
     # Cleanup tolerates files left open by daemon threads on failure.
     def tearDown(self) -> None:
