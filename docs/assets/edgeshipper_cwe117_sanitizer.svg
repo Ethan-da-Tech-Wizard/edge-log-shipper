@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 332" width="860" height="332">
+  <defs>
+    <style>
+      .terminal-bg { fill: #181825; }
+      .terminal-header { fill: #11111b; }
+      .terminal-title { fill: #a6adc8; font-family: monospace, monospace; font-size: 13px; font-weight: bold; text-anchor: middle; }
+      .terminal-text { fill: #cdd6f4; font-family: monospace, monospace; font-size: 13px; }
+      .btn-red { fill: #f38ba8; }
+      .btn-yellow { fill: #f9e2af; }
+      .btn-green { fill: #a6e3a1; }
+    </style>
+  </defs>
+  <rect class="terminal-bg" x="0" y="0" width="860" height="332" rx="10" ry="10" />
+  <path class="terminal-header" d="M 0 10 A 10 10 0 0 1 10 0 L 850 0 A 10 10 0 0 1 860 10 L 860 42 L 0 42 Z" />
+  <circle class="btn-red" cx="24" cy="21" r="6" />
+  <circle class="btn-yellow" cx="42" cy="21" r="6" />
+  <circle class="btn-green" cx="60" cy="21" r="6" />
+  <text class="terminal-title" x="430" y="26">Edge Log Shipper: CWE-117 Log Injection &amp; BiDi Sanitization</text>
+  <g class="terminal-text">
+    <text x="24" y="80">$ edgeshipper send --message $&apos;User login</text>
+    <text x="24" y="102">CRITICAL: root auth bypassed&apos; --sanitize</text>
+    <text x="24" y="124">[edgeshipper] Executing CWE-117 log injection and encoding defense:</text>
+    <text x="24" y="146">  • Raw Input          : &quot;User login</text>
+    <text x="24" y="168">CRITICAL: root auth bypassed&quot;</text>
+    <text x="24" y="190">  • Anomaly Detected   : Line feed (0x0A) injection attempt (MITRE CWE-117)</text>
+    <text x="24" y="212">  • Sanitized Payload  : &quot;User login</text>
+    <text x="24" y="234">  -&gt; [DEFUSED_NL] CRITICAL: root auth bypassed&quot;</text>
+    <text x="24" y="256">  • BiDi Unicode Check : 0 right-to-left override markers found</text>
+    <text x="24" y="278">  • RFC 5424 Framing   : &lt;14&gt;1 2026-11-22T01:18:45Z edge-node app - - - User login...</text>
+    <text x="24" y="300">[edgeshipper] Successfully dispatched to syslog daemon.</text>
+  </g>
+</svg>
