@@ -68,9 +68,15 @@ class SpoolQueue:
             sync_to_disk: If True, calls os.fsync on every append (maximum durability at
                           cost of write I/O operations). Defaults to False (uses OS page cache).
         """
+        # Reject symlinked spool directories before resolving to defend against
+        # symlink redirection attacks in shared directories such as /tmp.
+        raw_dir = Path(spool_dir)
+        if raw_dir.is_symlink():
+            raise ValueError(f"Refusing to use symlinked spool directory: {spool_dir}")
+
         # Resolve to an absolute path so later chdir() calls or relative inputs
         # cannot silently move the spool.
-        self.spool_dir = Path(spool_dir).resolve()
+        self.spool_dir = raw_dir.resolve()
         self.max_spool_bytes = max_spool_bytes
         self.max_spool_entries = max_spool_entries
         self.sync_to_disk = sync_to_disk
@@ -88,6 +94,8 @@ class SpoolQueue:
         # truth for pending entries); the meta file holds cumulative counters.
         self.journal_path = self.spool_dir / "spool_journal.jsonl"
         self.meta_path = self.spool_dir / "spool_meta.json"
+        if self.journal_path.is_symlink() or self.meta_path.is_symlink():
+            raise ValueError("Refusing to operate on symlinked spool journal or metadata file.")
 
         # Concurrency control: Mutex prevents concurrent threads from corrupting
         # journal file pointers and metadata state.
@@ -165,7 +173,8 @@ class SpoolQueue:
         # or the complete new one, never a partial write.
         tmp_meta = self.meta_path.with_suffix(".tmp")
         try:
-            with open(tmp_meta, "w", encoding="utf-8") as f:
+            fd = os.open(tmp_meta, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump({
                     "dropped_count": self._dropped_count,
                     "total_enqueued": self._total_enqueued,
@@ -234,7 +243,8 @@ class SpoolQueue:
         """
         tmp_journal = self.journal_path.with_suffix(".tmp")
         try:
-            with open(tmp_journal, "w", encoding="utf-8") as f:
+            fd = os.open(tmp_journal, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
                 for entry in self._entries:
                     f.write(entry.to_json() + "\n")
                 f.flush()
@@ -277,7 +287,8 @@ class SpoolQueue:
             # Append mode: a crash can at worst leave one truncated last line, which
             # the loader skips. Append is cheap compared with rewriting the file.
             serialized_line = entry.to_json() + "\n"
-            with open(self.journal_path, "a", encoding="utf-8") as f:
+            fd = os.open(self.journal_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            with os.fdopen(fd, "a", encoding="utf-8") as f:
                 f.write(serialized_line)
                 f.flush()
                 if self.sync_to_disk:

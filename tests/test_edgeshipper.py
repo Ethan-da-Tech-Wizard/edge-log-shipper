@@ -859,5 +859,48 @@ class TestCliInterface(unittest.TestCase):
         self.assertEqual(spooler_after.status()["pending_count"], 0)
 
 
+class TestAppSecHardening(unittest.TestCase):
+    """AppSec tests for symlink rejection, header CWE-117 defense, and config bounds."""
+
+    def test_symlink_spool_dir_rejected(self) -> None:
+        base_dir = tempfile.mkdtemp(prefix="test_symlink_")
+        try:
+            real_dir = Path(base_dir) / "real_spool"
+            real_dir.mkdir()
+            link_dir = Path(base_dir) / "link_spool"
+            link_dir.symlink_to(real_dir)
+            with self.assertRaises(ValueError):
+                SpoolQueue(spool_dir=str(link_dir))
+        finally:
+            shutil.rmtree(base_dir, ignore_errors=True)
+
+    def test_header_cwe117_newline_neutralization(self) -> None:
+        msg = LogMessage(
+            message="ok",
+            hostname="host\nforged",
+            app_name="app\r\nforged",
+            procid="123\x00456",
+            msgid="ID\n1",
+        )
+        rfc5424 = msg.format_rfc5424()
+        rfc3164 = msg.format_rfc3164()
+        self.assertNotIn("\n", rfc5424)
+        self.assertNotIn("\r", rfc5424)
+        self.assertNotIn("\x00", rfc5424)
+        self.assertNotIn("\n", rfc3164)
+        self.assertNotIn("\r", rfc3164)
+        self.assertNotIn("\x00", rfc3164)
+
+    def test_config_port_and_bounds_validation(self) -> None:
+        with self.assertRaises(ValueError):
+            ShipperConfig(target_port=0)
+        with self.assertRaises(ValueError):
+            ShipperConfig(target_port=70000)
+        with self.assertRaises(ValueError):
+            ShipperConfig(connect_timeout=0)
+        with self.assertRaises(ValueError):
+            ShipperConfig(max_spool_bytes=0)
+
+
 if __name__ == "__main__":
     unittest.main()

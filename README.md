@@ -10,6 +10,9 @@ A zero-dependency Python project for resilient log streaming to remote syslog co
 ### 2. CWE-117 Log Injection & BiDi Sanitization
 ![CWE-117 Sanitizer](docs/assets/edgeshipper_cwe117_sanitizer.svg)
 
+### 3. Verified CLI & Test Suite Run
+![Verified CLI and Test Run](docs/assets/verified-run.png)
+
 ## What's included
 
 - `send` sends a single sanitized log event; `tail` streams a log file or standard input with automatic logrotate / copytruncate handling.
@@ -24,7 +27,7 @@ Requires Python 3.9 or newer (standard library only, zero external dependencies)
 
 ```sh
 python3 -m edgeshipper --help
-python3 -m edgeshipper send --message "User authentication verified" --upstream 127.0.0.1:514
+python3 -m edgeshipper send --message "User authentication verified" --host 127.0.0.1 --port 514
 python3 -m edgeshipper spool-status --json
 ```
 
@@ -42,13 +45,7 @@ The repository includes a comprehensive unit test suite in [tests/](tests/):
 python3 -m unittest discover -s tests -v
 ```
 
-All 31 test cases pass across Python 3.9 through 3.13 on Ubuntu and macOS in GitHub Actions CI (`.github/workflows/ci.yml`).
-
-## Engineering Standards & Magi Bible 📖
-
-All code, documentation, and operational protocols follow the open-source **Magi AI Engineering Standard**:
-- **[MAGI_LOOK_HERE.md](MAGI_LOOK_HERE.md):** Contributor & autonomous agent operational rules, code of conduct, and verification criteria.
-- **[MAGI_BIBLE.md](MAGI_BIBLE.md):** The Universal Magi Bible establishing Rule 16 commentary ($\ge 25\%$), visual walkthrough previews, fail-closed boundaries, and standard library reliance.
+All 34 test cases pass across Python 3.9 through 3.13 on Ubuntu and macOS in GitHub Actions CI (`.github/workflows/ci.yml`).
 
 ## License
 

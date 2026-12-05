@@ -255,15 +255,19 @@ class LogMessage:
         dt = datetime.datetime.fromtimestamp(self.timestamp or time.time(), tz=datetime.timezone.utc)
         iso_ts = dt.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
-        # Sanitize metadata fields to avoid whitespace delimiters breaking RFC parser
-        # Header fields are space-delimited, so embedded spaces would shift every
-        # field after them; replace with '_' and truncate to the RFC length limits
-        # (HOSTNAME 255, APP-NAME 48, PROCID 128, MSGID 32). '-' is the NILVALUE.
-        host = (self.hostname or "-").replace(" ", "_")[:255]
-        app = (self.app_name or "-").replace(" ", "_")[:48]
-        pid = (self.procid or "-").replace(" ", "_")[:128]
-        mid = (self.msgid or "-").replace(" ", "_")[:32]
-        sd = self.structured_data if self.structured_data else "-"
+        # Sanitize metadata fields to avoid whitespace/control delimiters breaking RFC parser
+        # Header fields are space-delimited, so embedded spaces, newlines, or NUL bytes
+        # would shift fields or forge log lines (CWE-117); replace with '_' and truncate
+        # to the RFC length limits (HOSTNAME 255, APP-NAME 48, PROCID 128, MSGID 32).
+        def _clean_hdr(val: Optional[str], default: str, limit: int) -> str:
+            text = (val or default).replace("\r", "_").replace("\n", "_").replace("\x00", "_").replace(" ", "_")
+            return text[:limit]
+
+        host = _clean_hdr(self.hostname, "-", 255)
+        app = _clean_hdr(self.app_name, "-", 48)
+        pid = _clean_hdr(self.procid, "-", 128)
+        mid = _clean_hdr(self.msgid, "-", 32)
+        sd = (self.structured_data or "-").replace("\r", "_").replace("\n", "_").replace("\x00", "_")
 
         # Assemble RFC 5424 header and payload
         # The MSG part is optional in RFC 5424, so an empty message omits the
@@ -295,9 +299,10 @@ class LogMessage:
         time_str = dt.strftime("%H:%M:%S")
         bsd_ts = f"{month_abbr} {day_str} {time_str}"
 
-        host = (self.hostname or "localhost").replace(" ", "_")
-        app = (self.app_name or "edgeshipper").replace(" ", "_")
-        pid_suffix = f"[{self.procid}]" if self.procid else ""
+        host = (self.hostname or "localhost").replace("\r", "_").replace("\n", "_").replace("\x00", "_").replace(" ", "_")
+        app = (self.app_name or "edgeshipper").replace("\r", "_").replace("\n", "_").replace("\x00", "_").replace(" ", "_")
+        clean_pid = (self.procid or "").replace("\r", "_").replace("\n", "_").replace("\x00", "_").replace(" ", "_")
+        pid_suffix = f"[{clean_pid}]" if clean_pid else ""
 
         return f"<{pri}>{bsd_ts} {host} {app}{pid_suffix}: {self.message}"
 
@@ -459,3 +464,12 @@ class ShipperConfig:
         self.framing = self.framing.lower()
         if self.framing not in ("octet", "newline"):
             raise ValueError(f"Unsupported stream framing '{self.framing}'. Must be 'octet' or 'newline'.")
+
+        if not isinstance(self.target_port, int) or not (1 <= self.target_port <= 65535):
+            raise ValueError(f"Invalid target_port {self.target_port!r}. Must be an integer in 1..65535.")
+
+        if self.connect_timeout <= 0 or self.send_timeout <= 0:
+            raise ValueError("connect_timeout and send_timeout must be strictly positive.")
+
+        if self.max_spool_bytes <= 0 or self.max_spool_entries <= 0:
+            raise ValueError("max_spool_bytes and max_spool_entries must be strictly positive.")
